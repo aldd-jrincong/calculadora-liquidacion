@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calculadora de liquidación · Colombia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --negro: #111;
+      --blanco: #fff;
+      --crema: #fff6e0;
+      --amarillo: #d4c6ff;
+      --rosa: #b9a3ff;
+      --menta: #e8e1ff;
+      --azul: #a58bff;
+      --gris: #4a4a4a;
+      --borde: 3px solid #111;
+      --sombra: 6px 6px 0 #111;
+      --titulo: "Archivo Black", "Arial Black", sans-serif;
+      --texto: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; }
+    body {
+      font-family: var(--texto); font-size: 15px; line-height: 1.45; color: var(--negro);
+      background: var(--crema);
+      background-image: radial-gradient(#111 1px, transparent 1px);
+      background-size: 22px 22px;
+      min-height: 100dvh;
+    }
+    .app { max-width: 1180px; margin: 0 auto; padding: 32px 20px 64px; }
+
+    .titulo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 28px; align-items: center; margin-bottom: 28px; }
+    @media (max-width: 760px) { .titulo { grid-template-columns: 1fr; } }
+    .titulo-caja { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    .logo-aliaddo { height: 64px; width: auto; display: block; flex-shrink: 0; }
+    .titulo h1 { margin: 0; font-family: var(--titulo); font-size: clamp(30px, 5vw, 48px); line-height: 1; letter-spacing: -.01em; background: var(--amarillo); border: var(--borde); box-shadow: var(--sombra); padding: 12px 18px; transform: rotate(-1deg); }
+
+    .tablero { display: grid; gap: 24px; grid-template-columns: 1fr; align-items: stretch; }
+    @media (min-width: 980px) { .tablero { grid-template-columns: 1fr 1fr; } }
+
+    .caja { background: var(--blanco); border: var(--borde); box-shadow: var(--sombra); padding: 22px; }
+    .caja h2 { margin: 0 0 16px; font-family: var(--titulo); font-size: 20px; font-weight: 400; display: flex; align-items: center; gap: 10px; }
+    .num { display: inline-grid; place-items: center; width: 34px; height: 34px; background: var(--rosa); border: var(--borde); font-family: var(--titulo); font-size: 15px; flex-shrink: 0; }
+    .columna { display: flex; flex-direction: column; }
+
+    .alerta { display: none; margin-bottom: 16px; padding: 12px 14px; background: var(--rosa); border: var(--borde); font-weight: 700; }
+
+    .grupo { display: grid; gap: 16px; }
+    .grupo + .grupo { margin-top: 24px; padding-top: 24px; border-top: 3px dashed var(--negro); }
+    .par { display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 560px) { .par { grid-template-columns: 1fr 1fr; } }
+    .campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .campo.ancho { grid-column: 1 / -1; }
+    .campo > label { font-weight: 700; font-size: 14px; height: 20px; line-height: 20px; }
+    .campo input, .campo select {
+      height: 48px; width: 100%; padding: 0 12px;
+      background: var(--blanco); color: var(--negro); border: var(--borde); border-radius: 0;
+      font: 600 16px var(--texto); font-variant-numeric: tabular-nums;
+    }
+    .campo select { appearance: none; cursor: pointer; padding-right: 36px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--negro) 50%), linear-gradient(135deg, var(--negro) 50%, transparent 50%);
+      background-position: calc(100% - 18px) 21px, calc(100% - 12px) 21px; background-size: 6px 6px; background-repeat: no-repeat; }
+    .campo input:focus, .campo select:focus { outline: none; box-shadow: 0 0 0 3px var(--rosa); }
+    .campo input::placeholder { color: #8a8a8a; font-weight: 500; }
+    .campo small { font-size: 13px; color: var(--gris); min-height: 18px; }
+    .campo.error input, .campo.error select { background: #ffd9e3; }
+
+    .opciones { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: var(--borde); }
+    .opciones input { position: absolute; opacity: 0; pointer-events: none; }
+    .opciones label { display: flex; align-items: center; justify-content: center; padding: 10px; min-height: 56px; text-align: center; font-weight: 700; cursor: pointer; background: var(--blanco); line-height: 1.2; }
+    .opciones label + label { border-left: var(--borde); }
+    .opciones input:checked + label { background: var(--menta); }
+    .opciones input:focus-visible + label { outline: 3px solid var(--azul); outline-offset: -6px; }
+    .ayuda-metodo { margin: 8px 0 0; padding: 10px 12px; background: var(--azul); border: var(--borde); font-size: 14px; font-weight: 500; }
+
+    .casilla { display: flex; align-items: center; gap: 12px; padding: 12px; border: var(--borde); background: var(--blanco); cursor: pointer; font-weight: 700; }
+    .casilla input { width: 22px; height: 22px; margin: 0; accent-color: var(--negro); }
+
+    .boton { width: 100%; height: 60px; margin-top: 24px; border: var(--borde); background: var(--negro); color: var(--amarillo); font: 400 20px var(--titulo); cursor: pointer; box-shadow: 6px 6px 0 var(--rosa); transition: transform .08s, box-shadow .08s; }
+    .boton:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--rosa); }
+    .boton:active { transform: translate(4px, 4px); box-shadow: 2px 2px 0 var(--rosa); }
+    .boton:focus-visible { outline: 3px solid var(--azul); outline-offset: 4px; }
+    .columna .boton { margin-top: auto; }
+
+    /* Resultado */
+    .resultado { grid-column: 1 / -1; margin-top: 0; }
+    .vacio { min-height: 360px; display: grid; place-items: center; text-align: center; }
+    .vacio div { background: var(--amarillo); border: var(--borde); box-shadow: var(--sombra); padding: 22px; max-width: 340px; font-weight: 600; }
+    .vacio strong { display: block; font-family: var(--titulo); font-weight: 400; font-size: 22px; margin-bottom: 6px; }
+
+    .pestanas { display: grid; grid-template-columns: 1fr 1fr; border: var(--borde); margin-bottom: 18px; }
+    .pestanas input { position: absolute; opacity: 0; pointer-events: none; }
+    .pestanas label { padding: 14px 10px; text-align: center; font-weight: 800; cursor: pointer; background: var(--blanco); }
+    .pestanas label + label { border-left: var(--borde); }
+    .pestanas input:checked + label { background: var(--rosa); }
+    .pestanas input:focus-visible + label { outline: 3px solid var(--azul); outline-offset: -6px; }
+
+    .cifras { display: grid; gap: 14px; grid-template-columns: 1fr; margin-bottom: 18px; }
+    @media (min-width: 600px) { .cifras { grid-template-columns: 1fr 1fr; } }
+    .cifra { border: var(--borde); padding: 16px; background: var(--blanco); box-shadow: 4px 4px 0 var(--negro); }
+    .cifra small { display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+    .cifra strong { font-family: var(--titulo); font-weight: 400; font-size: 26px; font-variant-numeric: tabular-nums; }
+    .cifra.grande { grid-column: 1 / -1; background: var(--menta); }
+    .cifra.grande strong { font-size: 38px; }
+
+    .lista { border: var(--borde); background: var(--blanco); }
+    .fila { display: grid; grid-template-columns: 1fr auto 44px; gap: 12px; align-items: center; padding: 12px 14px; border-bottom: 2px solid var(--negro); }
+    .fila:last-child { border-bottom: none; }
+    .fila:hover { background: #fff3c4; }
+    .fila .nom { font-weight: 700; }
+    .fila .det { display: block; font-size: 13px; color: var(--gris); font-weight: 500; }
+    .fila .val { font-family: var(--titulo); font-size: 16px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fila.resta .val { color: #c2185b; }
+    .fila.resta .val::before { content: "− "; }
+    .sub { padding: 8px 14px; background: var(--negro); color: var(--amarillo); font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+    .ver { width: 40px; height: 40px; border: var(--borde); background: var(--amarillo); font: 400 16px var(--titulo); cursor: pointer; box-shadow: 3px 3px 0 var(--negro); }
+    .ver:hover { background: var(--rosa); }
+    .ver:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+
+    .pie-resultado { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+    .btn-secundario { min-height: 48px; padding: 10px 18px; border: var(--borde); background: var(--azul); font: 400 16px var(--titulo); cursor: pointer; box-shadow: 4px 4px 0 var(--negro); }
+    .btn-secundario:hover { transform: translate(-1px, -1px); }
+    .btn-secundario:focus-visible { outline: 3px solid var(--negro); outline-offset: 3px; }
+    .nota { margin: 0; font-size: 13px; font-weight: 500; color: var(--gris); max-width: 420px; }
+
+    /* Ventana */
+    dialog { border: var(--borde); padding: 0; width: min(720px, 94vw); max-height: 88dvh; background: var(--crema); color: var(--negro); box-shadow: 10px 10px 0 var(--negro); }
+    dialog::backdrop { background: rgba(17,17,17,.55); }
+    .cabeza { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 22px; background: var(--amarillo); border-bottom: var(--borde); }
+    .cabeza h3 { margin: 0; font-family: var(--titulo); font-weight: 400; font-size: 22px; }
+    .cerrar { min-height: 44px; padding: 8px 16px; border: var(--borde); background: var(--blanco); font: 700 15px var(--texto); cursor: pointer; box-shadow: 3px 3px 0 var(--negro); }
+    .cuerpo { padding: 18px 22px; overflow: auto; max-height: calc(88dvh - 150px); }
+    .ficha { background: var(--blanco); border: var(--borde); padding: 16px; margin-bottom: 16px; box-shadow: 4px 4px 0 var(--negro); }
+    .ficha h4 { margin: 0 0 10px; font-family: var(--titulo); font-weight: 400; font-size: 17px; }
+    .ficha h4 span { display: inline-block; background: var(--rosa); border: 2px solid var(--negro); padding: 0 6px; margin-right: 8px; font-size: 14px; }
+    .ficha pre { margin: 0 0 10px; padding: 12px; background: var(--crema); border: 2px solid var(--negro); font: 500 13px/1.6 ui-monospace, Consolas, "Courier New", monospace; white-space: pre-wrap; }
+    .ficha p { margin: 0; font-size: 14px; font-weight: 500; }
+    .ficha .lbl { margin: 14px 0 6px; font-weight: 800; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; }
+    .ficha .lbl:first-of-type { margin-top: 0; }
+    .ficha table.vars { width: 100%; border-collapse: collapse; font-size: 14px; margin: 0 0 4px; }
+    .ficha table.vars th, .ficha table.vars td { padding: 7px 8px; border-bottom: 2px solid var(--negro); text-align: left; vertical-align: top; }
+    .ficha table.vars th { width: 34%; font-weight: 800; }
+    .ficha table.vars td.n { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ficha table.vars td:last-child { color: var(--gris); font-weight: 500; }
+    .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 14px; }
+    .datos span { font-weight: 600; }
+    .datos strong { text-align: right; font-weight: 700; }
+    .pie { padding: 14px 22px; border-top: var(--borde); background: var(--amarillo); text-align: right; }
+    .pie .cerrar { background: var(--negro); color: var(--amarillo); }
+    .tabla-wrap { overflow-x: auto; margin: 12px 0; border: var(--borde); background: var(--blanco); }
+    .tabla-prov { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+    .tabla-prov th, .tabla-prov td { padding: 8px 10px; border-bottom: 2px solid var(--negro); text-align: left; white-space: nowrap; }
+    .tabla-prov th { background: var(--amarillo); font-weight: 800; }
+    .tabla-prov td.n, .tabla-prov th.n { text-align: right; font-variant-numeric: tabular-nums; }
+    .tabla-prov tfoot th { background: var(--menta); }
+
+    /* Pasos de inicio */
+    .como-usar { margin: 0; padding: 12px 16px 12px 38px; max-width: 380px; background: var(--blanco); border: var(--borde); box-shadow: var(--sombra); font-size: 15px; font-weight: 600; }
+    .como-usar li + li { margin-top: 4px; }
+
+    /* Explicación de la indemnización */
+    .info { margin-top: 4px; border: var(--borde); background: var(--menta); box-shadow: 4px 4px 0 var(--negro); font-size: 15px; }
+    .info summary { cursor: pointer; padding: 12px 14px; min-height: 44px; font-weight: 800; list-style-position: inside; }
+    .info summary:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+    .info > div { padding: 0 14px 14px; }
+    .info h4 { margin: 14px 0 6px; font-family: var(--titulo); font-weight: 400; font-size: 16px; }
+    .info h4:first-child { margin-top: 0; }
+    .info p, .info li { margin: 0 0 6px; }
+    .info ul { margin: 0 0 6px; padding-left: 20px; }
+    .info pre { margin: 6px 0 10px; padding: 10px 12px; background: var(--blanco); border: 2px solid var(--negro); font: 600 15px / 1.5 ui-monospace, Consolas, "Courier New", monospace; white-space: pre-wrap; }
+
+    /* Parámetros y horas extras */
+    .subtexto { margin: -10px 0 0; font-size: 14px; color: var(--gris); }
+    .solo-lectura { display: flex; align-items: center; height: 48px; width: 100%; padding: 0 12px; background: #ece9e1; color: var(--gris); border: 2px dashed #8d8a80; font: 600 16px var(--texto); font-variant-numeric: tabular-nums; user-select: none; }
+    .jornada label { flex-direction: column; gap: 4px; padding: 12px 10px; }
+    .jornada label small { font-weight: 500; font-size: 14px; }
+    .subtitulo-tabla { margin: 18px 0 8px; font: 700 17px var(--titulo); }
+    .tabla-horas { min-width: 0; }
+    .tabla-horas th, .tabla-horas td { white-space: normal; }
+    .horas-in { width: 96px; height: 40px; padding: 0 8px; border: var(--borde); font: 600 16px var(--texto); text-align: right; }
+    .total-horas { margin: 14px 0 0; font-size: 17px; }
+    .total-horas span { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="titulo">
+      <h1 class="titulo-caja"><span>Liquidación de prestaciones</span><img class="logo-aliaddo" src="data:image/png;base64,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" alt="Aliaddo"></h1>
+      <ol class="como-usar" aria-label="Cómo usar la calculadora">
+        <li>Escribe los datos del trabajador.</li>
+        <li>Pulsa <strong>CALCULAR</strong>.</li>
+        <li>Mira cuánto recibe el trabajador y cuánto paga la empresa.</li>
+      </ol>
+    </header>
+
+    <div class="tablero">
+      <section class="caja" aria-labelledby="t-datos">
+        <h2 id="t-datos"><span class="num">1</span>Datos del trabajador</h2>
+        <div class="alerta" id="alerta" role="alert"></div>
+
+        <div class="grupo">
+          <div class="par">
+            <div class="campo">
+              <label for="salario">Salario mensual</label>
+              <input id="salario" type="text" inputmode="numeric" placeholder="4.000.000">
+              <small>Sin auxilio de transporte</small>
+            </div>
+            <div class="campo">
+              <label for="contrato">Tipo de contrato</label>
+              <select id="contrato">
+                <option value="indefinido">Término indefinido</option>
+                <option value="fijo">Término fijo</option>
+              </select>
+              <small id="ayudaContrato">Calcula indemnización</small>
+            </div>
+            <div class="campo">
+              <label for="inicio">Desde qué día</label>
+              <input id="inicio" type="date">
+            </div>
+            <div class="campo">
+              <label for="fin">Hasta qué día</label>
+              <input id="fin" type="date">
+            </div>
+            <div class="campo ancho">
+              <label for="terminacion">¿Cómo termina el contrato?</label>
+              <select id="terminacion">
+                <option value="sin_justa_causa">Despido sin justa causa</option>
+                <option value="renuncia">Renuncia o mutuo acuerdo</option>
+                <option value="justa_causa">Despido con justa causa</option>
+              </select>
+              <details class="info" id="infoIndemnizacion">
+                <summary>¿Cuándo se paga la indemnización y cómo se calcula?</summary>
+                <div>
+                  <h4>¿Cuándo se paga?</h4>
+                  <ul>
+                    <li>Solo si el contrato es <strong>a término indefinido</strong> y la empresa lo termina <strong>sin justa causa</strong>.</li>
+                    <li>No se paga si renunciaste, hubo mutuo acuerdo o el despido fue con justa causa.</li>
+                  </ul>
+                  <h4>¿Por qué?</h4>
+                  <p>La ley (artículo 64 del Código Sustantivo del Trabajo) compensa al trabajador cuando la empresa termina el contrato sin una razón atribuible a él.</p>
+                  <h4>¿Cómo se calcula?</h4>
+                  <pre>Salario ÷ 30 × días de indemnización</pre>
+                  <ul>
+                    <li><strong>Hasta 360 días</strong> trabajados (1 año): 30 días.</li>
+                    <li><strong>Más de 360 días</strong>: 30 días + 20 días por cada año adicional, proporcional por las fracciones de año.</li>
+                  </ul>
+                  <p>Ejemplo: salario de $2.000.000 y contrato de 290 días. Como no llega a un año, son 30 días: $2.000.000 ÷ 30 × 30 = <strong>$2.000.000</strong>.</p>
+                  <p>Se calcula sobre el salario, sin auxilio de transporte. Esta explicación corresponde a salarios menores a 10 salarios mínimos.</p>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <div class="grupo">
+          <h3 class="paso-titulo"><span class="num">2</span> Parámetros laborales</h3>
+          <p class="subtexto">Clasificación de riesgo, exoneraciones y beneficios</p>
+          <div class="par">
+            <div class="campo ancho">
+              <label for="arl">Clase de riesgo (ARL)</label>
+              <select id="arl">
+                <option value="0.00522">Riesgo mínimo (oficina) · 0,522%</option>
+                <option value="0.01044">Riesgo bajo · 1,044%</option>
+                <option value="0.02436">Riesgo medio · 2,436%</option>
+                <option value="0.04350">Riesgo alto · 4,350%</option>
+                <option value="0.06960">Riesgo máximo · 6,960%</option>
+              </select>
+            </div>
+            <div class="campo ancho">
+              <label class="casilla"><input type="checkbox" id="emp2"> Empleador con 2 o más trabajadores</label>
+            </div>
+            <div class="campo ancho">
+              <label class="casilla"><input type="checkbox" id="auxAcuerdo"> Auxilio de transporte</label>
+              <small>Requiere acuerdo escrito (Ley 2466 art. 64, parágrafo 2). Sin marcar: régimen tradicional.</small>
+            </div>
+            <div class="campo ancho">
+              <label class="casilla"><input type="checkbox" id="mensual"> Mensualizar intereses de cesantías (1%)</label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="caja columna" aria-label="Valores, opciones y horas extras">
+        <div class="grupo">
+          <h3 class="paso-titulo"><span class="num">3</span> Valores de 2026</h3>
+          <p class="subtexto">Valores oficiales de 2026. Solo son informativos.</p>
+          <div class="par">
+            <div class="campo">
+              <label for="smmlv">Salario mínimo del año</label>
+              <output id="smmlv" class="solo-lectura">1.750.905</output>
+            </div>
+            <div class="campo">
+              <label for="aux">Auxilio de transporte</label>
+              <output id="aux" class="solo-lectura">249.095</output>
+            </div>
+          </div>
+        </div>
+
+        <div class="grupo">
+          <h3 class="paso-titulo"><span class="num">4</span> Opciones</h3>
+          <div class="par">
+            <div class="campo">
+              <label for="disfrutados">Días de vacaciones ya tomados</label>
+              <input id="disfrutados" type="number" min="0" value="0">
+              <small>Días que ya le pagaron</small>
+            </div>
+            <div class="campo">
+              <label>¿Cómo quieres calcular?</label>
+              <div class="opciones" role="radiogroup" aria-label="Forma de calcular">
+                <input type="radio" name="metodo" id="m-general" value="general" checked>
+                <label for="m-general">Por fórmula</label>
+                <input type="radio" name="metodo" id="m-aprov" value="aprovisionamiento">
+                <label for="m-aprov">Ahorro mensual</label>
+              </div>
+            </div>
+            <div class="campo ancho">
+              <p class="ayuda-metodo" id="ayudaMetodo">
+                <strong>Por fórmula:</strong> se calcula todo de una vez, con los días trabajados. Es lo que se usa normalmente.
+              </p>
+            </div>
+            <div class="campo ancho">
+              <label class="casilla"><input type="checkbox" id="aportes" checked> Incluir salud, pensión, ARL, caja, SENA e ICBF</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="grupo">
+          <button type="button" class="btn-secundario" id="abrirHoras">+ Agregar horas extras</button>
+          <p class="nota">Horas extras (trabajo suplementario): <strong id="resHE">$ 0</strong></p>
+        </div>
+
+        <dialog id="modalHoras" aria-labelledby="tHoras">
+          <div class="cabeza"><h3 id="tHoras">Trabajo suplementario</h3></div>
+          <div class="cuerpo">
+            <div class="grupo">
+              <p class="subtexto">Horas extras y recargos que se suman a la liquidación</p>
+              <p class="ayuda-metodo">
+                <strong>Ley 2101:</strong> elija el tramo de las horas (hasta el 14 de julio o desde el 15). En 2026: 44 h/sem → 220 h/mes; desde el 15/07: 42 h/sem → 210 h/mes.
+              </p>
+              <div class="opciones jornada" role="radiogroup" aria-label="Período de liquidación">
+                <input type="radio" name="jornada" id="jor1" value="p1" checked>
+                <label for="jor1"><span>Enero – 14 de julio</span><small id="jp1"></small></label>
+                <input type="radio" name="jornada" id="jor2" value="p2">
+                <label for="jor2"><span>15 de julio – 31 de diciembre</span><small id="jp2"></small></label>
+              </div>
+              <div>
+                <h4 class="subtitulo-tabla">Tabla de recargos e ingreso de horas</h4>
+                <div class="tabla-wrap">
+                  <table class="tabla-prov tabla-horas" id="tablaHoras">
+                    <thead><tr><th>Tipo</th><th class="n">Hora básica</th><th class="n">Recargo</th><th class="n">Valor hora</th><th class="n">Horas</th></tr></thead>
+                    <tbody>
+                      <tr><td>Hora diurna ordinaria</td><td class="n" id="hb0"></td><td class="n" id="rc0"></td><td class="n" id="vh0"></td><td class="n"><input class="horas-in" type="number" min="0" step="0.5" value="0" id="h0" aria-label="Horas diurnas ordinarias"></td></tr>
+                      <tr><td>Hora extra diurna</td><td class="n" id="hb1"></td><td class="n" id="rc1"></td><td class="n" id="vh1"></td><td class="n"><input class="horas-in" type="number" min="0" step="0.5" value="0" id="h1" aria-label="Horas extra diurnas"></td></tr>
+                      <tr><td>Hora nocturna ordinaria</td><td class="n" id="hb2"></td><td class="n" id="rc2"></td><td class="n" id="vh2"></td><td class="n"><input class="horas-in" type="number" min="0" step="0.5" value="0" id="h2" aria-label="Horas nocturnas ordinarias"></td></tr>
+                      <tr><td>Hora extra nocturna</td><td class="n" id="hb3"></td><td class="n" id="rc3"></td><td class="n" id="vh3"></td><td class="n"><input class="horas-in" type="number" min="0" step="0.5" value="0" id="h3" aria-label="Horas extra nocturnas"></td></tr>
+                      <tr><td>Hora dominical/festiva diurna</td><td class="n" id="hb4"></td><td class="n" id="rc4"></td><td class="n" id="vh4"></td><td class="n"><input class="horas-in" type="number" min="0" step="0.5" value="0" id="h4" aria-label="Horas dominicales o festivas diurnas"></td></tr>
+                      <tr><td>Hora extra dominical/festiva diurna</td><td class="n" id="hb5"></td><td class="n" id="rc5"></td><td class="n" id="vh5"></td><td class="n"><input class="horas-in" type="number" min="0" step="0.5" value="0" id="h5" aria-label="Horas extra dominicales o festivas diurnas"></td></tr>
+                      <tr><td>Hora dominical/festiva nocturna</td><td class="n" id="hb6"></td><td class="n" id="rc6"></td><td class="n" id="vh6"></td><td class="n"><input class="horas-in" type="number" min="0" step="0.5" value="0" id="h6" aria-label="Horas dominicales o festivas nocturnas"></td></tr>
+                      <tr><td>Hora extra dominical/festiva nocturna</td><td class="n" id="hb7"></td><td class="n" id="rc7"></td><td class="n" id="vh7"></td><td class="n"><input class="horas-in" type="number" min="0" step="0.5" value="0" id="h7" aria-label="Horas extra dominicales o festivas nocturnas"></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="nota">Valor hora ordinaria = salario ÷ 220 (hasta el 14 de julio) o ÷ 210 (desde el 15 de julio).</p>
+              </div>
+              <p class="total-horas"><strong>Total horas extras:</strong> <span id="totalHE">$ 0</span></p>
+            </div>
+          </div>
+          <div class="pie"><button type="button" class="cerrar" id="cerrarHoras">Listo</button></div>
+        </dialog>
+
+        <button class="boton" id="calcular">CALCULAR</button>
+      </section>
+
+      <section class="caja resultado" id="seccionResultado" hidden aria-live="polite" aria-labelledby="t-res">
+        <h2 id="t-res"><span class="num">5</span>Resultado</h2>
+
+        <div class="vacio" id="vacio">
+          <div><strong>Aún nada</strong>Llena los datos y pulsa CALCULAR.</div>
+        </div>
+
+        <div id="detalle" hidden>
+          <div class="pestanas" role="tablist">
+            <input type="radio" name="vista" id="v-trab" value="trab" checked>
+            <label for="v-trab">Lo que recibe el trabajador</label>
+            <input type="radio" name="vista" id="v-emp" value="emp">
+            <label for="v-emp">Lo que paga la empresa</label>
+          </div>
+
+          <div class="cifras">
+            <div class="cifra grande"><small id="etiquetaGrande">Recibe en total</small><strong id="kGrande">$ 0</strong></div>
+            <div class="cifra"><small id="etiqueta2">Prestaciones y sueldo</small><strong id="k2">$ 0</strong></div>
+            <div class="cifra"><small id="etiqueta3">Descuentos</small><strong id="k3">$ 0</strong></div>
+          </div>
+
+          <div class="lista" id="lista"></div>
+
+          <div class="pie-resultado">
+            <button class="btn-secundario" id="verFichas">Ver cómo se calculó cada valor</button>
+            <p class="nota" id="nota"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="modal" aria-labelledby="mTitulo">
+    <div class="cabeza"><h3 id="mTitulo"></h3><button class="cerrar" id="cerrar1">Cerrar</button></div>
+    <div class="cuerpo" id="mCuerpo"></div>
+    <div class="pie"><button class="cerrar" id="cerrar2">Entendido</button></div>
+  </dialog>
+
+  <script>
+    const fmt = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+    const dinero = (n) => fmt.format(Math.round(n));
+    const dias = (n) => `${Math.round(n)} días`;
+    const pesos = (n) => n.toLocaleString('es-CO', { maximumFractionDigits: 0 });
+
+    const TEXTO_METODO = {
+      general: '<strong>Por fórmula:</strong> se calcula todo de una vez, con los días trabajados. Es lo que se usa normalmente.',
+      aprovisionamiento: '<strong>Ahorro mes a mes:</strong> la empresa va apartando una parte cada mes. Casi siempre da lo mismo; cambian un poco los intereses.'
+    };
+
+    // Días base 360 (año comercial), inclusive.
+    function dias360(a, b) {
+      const d1 = Math.min(a.getDate(), 30);
+      const d2 = Math.min(b.getDate(), 30);
+      const n = (b.getFullYear() - a.getFullYear()) * 360 + (b.getMonth() - a.getMonth()) * 30 + (d2 - d1) + 1;
+      return Math.max(n, 0);
+    }
+    function fechaValida(txt) {
+      if (!txt) return null;
+      const [y, m, d] = txt.split('-').map(Number);
+      if (!y || y < 1950 || y > 2100) return null;
+      return new Date(y, m - 1, d);
+    }
+    // Fondo de solidaridad pensional (Ley 797 de 2003).
+    function tasaSolidaridad(salario, smmlv) {
+      const r = salario / smmlv;
+      if (r < 4) return 0;
+      if (r < 16) return 0.01;
+      if (r < 17) return 0.012;
+      if (r < 18) return 0.014;
+      if (r < 19) return 0.016;
+      if (r < 20) return 0.018;
+      return 0.02;
+    }
+
+    let ultimo = null;
+    let vista = 'trab';
+
+    function marcar(id, esError) {
+      document.getElementById(id).closest('.campo')?.classList.toggle('error', esError);
+    }
+
+    function calcular() {
+      const alerta = document.getElementById('alerta');
+      alerta.style.display = 'none';
+      ['salario', 'inicio', 'fin', 'smmlv'].forEach(id => marcar(id, false));
+      const error = (campo, msg) => { alerta.textContent = msg; alerta.style.display = 'block'; if (campo) marcar(campo, true); };
+
+      const salario = pesosDeCampo('salario');
+      const smmlv = pesosDeCampo('smmlv');
+      const auxMensual = pesosDeCampo('aux');
+      const arlTasa = Number(document.getElementById('arl').value);
+      const disfrutados = Number(document.getElementById('disfrutados').value) || 0;
+      const contrato = document.getElementById('contrato').value;
+      const terminacion = document.getElementById('terminacion').value;
+      const metodo = document.querySelector('input[name="metodo"]:checked').value;
+      const conAportes = document.getElementById('aportes').checked;
+      const horasExtras = horasExtrasTotal();
+      const jornada210 = document.getElementById('jor2').checked;
+
+      if (!salario || salario <= 0) return error('salario', 'Escribe el salario mensual.');
+      if (!smmlv || smmlv <= 0) return error('smmlv', 'Escribe el salario mínimo del año.');
+      const inicio = fechaValida(document.getElementById('inicio').value);
+      const fin = fechaValida(document.getElementById('fin').value);
+      if (!inicio) return error('inicio', 'Escoge desde qué día.');
+      if (!fin) return error('fin', 'Escoge hasta qué día.');
+      if (fin < inicio) return error('fin', 'La fecha final no puede ser antes de la inicial.');
+
+      const aplicaAux = salario <= 2 * smmlv;
+      const aux = aplicaAux ? auxMensual : 0;
+      const base = salario + aux;
+      const diasTotales = dias360(inicio, fin);
+
+      // Sueldo y auxilio del último mes (los meses anteriores ya se pagaron en nómina).
+      const diasUltimoMes = Math.min(dias360(new Date(Math.max(inicio, new Date(fin.getFullYear(), fin.getMonth(), 1))), fin), 30);
+      const sueldoBase = salario * diasUltimoMes / 30;
+      const auxPeriodo = aux * diasUltimoMes / 30;
+      // La prima se paga cada 30 de junio y 20 de diciembre: solo corresponde el semestre en curso.
+      const semestreInicio = new Date(fin.getFullYear(), fin.getMonth() < 6 ? 0 : 6, 1);
+      const primaDias = Math.min(dias360(new Date(Math.max(inicio, semestreInicio)), fin), 180);
+      const prima = base * primaDias / 360;
+      // Cesantías e intereses: solo del año en curso (las de años anteriores ya se consignaron en el fondo el 14 de febrero).
+      const cesDias = dias360(new Date(Math.max(inicio, new Date(fin.getFullYear(), 0, 1))), fin);
+      const cesantias = base * cesDias / 360;
+      let intereses;
+      if (metodo === 'general') {
+        intereses = cesantias * cesDias * 0.12 / 360;
+      } else {
+        const K = cesDias / 30;
+        intereses = base * 0.01 * (30 / 360) * (K * (K + 1) / 2);
+      }
+      const vacaciones = Math.max(salario * diasTotales / 720 - salario / 30 * disfrutados, 0);
+
+      let indDias = 0, indemnizacion = 0, indNota = '';
+      if (contrato === 'indefinido' && terminacion === 'sin_justa_causa') {
+        indDias = diasTotales <= 360 ? 30 : 30 + 20 * (diasTotales - 360) / 360;
+        indemnizacion = salario / 30 * indDias;
+        indNota = `${dias(indDias)} de salario`;
+      } else if (contrato === 'fijo') {
+        indNota = 'No calculada (contrato a término fijo)';
+      } else {
+        indNota = 'No aplica';
+      }
+
+      // Aportes: los descuenta el trabajador y los paga también la empresa.
+      // Solo se aporta sobre el salario del último mes (lo que se paga en esta liquidación); los meses anteriores ya se aportaron en nómina.
+      const ibc = Math.min(salario, 25 * smmlv) * diasUltimoMes / 30;
+      const ae = conAportes
+        ? { salud: ibc * 0.04, pension: ibc * 0.04, solidaridad: ibc * tasaSolidaridad(salario, smmlv) }
+        : { salud: 0, pension: 0, solidaridad: 0 };
+      const ar = conAportes
+        ? { salud: ibc * 0.085, pension: ibc * 0.12, arl: ibc * arlTasa, caja: ibc * 0.04, sena: ibc * 0.02, icbf: ibc * 0.03 }
+        : { salud: 0, pension: 0, arl: 0, caja: 0, sena: 0, icbf: 0 };
+
+      const totalAE = ae.salud + ae.pension + ae.solidaridad;
+      const totalAR = Object.values(ar).reduce((a, b) => a + b, 0);
+      const pagos = sueldoBase + auxPeriodo + prima + cesantias + intereses + vacaciones + indemnizacion + horasExtras;
+      const recibeTrabajador = pagos - totalAE;
+      const costoEmpresa = pagos + totalAR;
+      const costoTotal = pagos + totalAE + totalAR;
+
+      ultimo = { horasExtras, jornada210, cesDias, primaDias, diasUltimoMes, salario, aux, aplicaAux, base, diasTotales, inicio, fin, metodo, contrato, terminacion, indDias, disfrutados, ibc, smmlv, arlTasa, conAportes, sueldoBase, auxPeriodo, prima, cesantias, intereses, vacaciones, indemnizacion, indNota, ae, ar, totalAE, totalAR, pagos, recibeTrabajador, costoEmpresa, costoTotal };
+
+      document.getElementById('vacio').hidden = true;
+      document.getElementById('detalle').hidden = false;
+      document.getElementById('nota').textContent = 'No incluye retención en la fuente ni otros pagos del contrato. Confirma los valores con tu contador antes de pagar.';
+      document.getElementById('v-trab').checked = true;
+      vista = 'trab';
+      document.getElementById('seccionResultado').hidden = false;
+      pintar();
+      document.getElementById('seccionResultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    const item = (nombre, det, valor, resta = false) =>
+      `<div class="fila ${resta ? 'resta' : ''}">
+        <div><span class="nom">${nombre}</span><span class="det">${det}</span></div>
+        <div class="val">${dinero(Math.abs(valor))}</div>
+        <button class="ver" aria-label="Cómo se calculó ${nombre}" onclick="verConcepto('${nombre}')">?</button>
+      </div>`;
+
+    function pintar() {
+      const u = ultimo;
+      const lista = [];
+      if (vista === 'trab') {
+        document.getElementById('etiquetaGrande').textContent = 'Recibe el trabajador (neto)';
+        document.getElementById('kGrande').textContent = dinero(u.recibeTrabajador);
+        document.getElementById('etiqueta2').textContent = 'Lo que se le paga';
+        document.getElementById('k2').textContent = dinero(u.pagos);
+        document.getElementById('etiqueta3').textContent = 'Lo que se le descuenta';
+        document.getElementById('k3').textContent = dinero(u.totalAE);
+
+        lista.push(`<div class="sub">Lo que se le paga</div>`);
+        lista.push(item('Sueldo del último mes', `${pesos(u.salario)} × ${Math.round(u.diasUltimoMes)} ÷ 30`, u.sueldoBase));
+        if (u.aplicaAux) lista.push(item('Auxilio de transporte', `${pesos(u.aux)} × ${Math.round(u.diasUltimoMes)} ÷ 30`, u.auxPeriodo));
+        lista.push(item('Prima de servicios', `${dias(u.primaDias)} del semestre actual · salario + auxilio`, u.prima));
+        lista.push(item('Cesantías', `${dias(u.cesDias)} del año en curso · salario + auxilio`, u.cesantias));
+        lista.push(item('Intereses de cesantías', u.metodo === 'general' ? '12% anual' : 'Ahorro mensual 1%', u.intereses));
+        lista.push(item('Vacaciones', `${dias(u.diasTotales)} − ${u.disfrutados} ya tomados`, u.vacaciones));
+        if (u.horasExtras > 0) lista.push(item('Horas extras y recargos', 'Según las horas ingresadas', u.horasExtras));
+        if (u.contrato === 'indefinido' && u.terminacion === 'sin_justa_causa') lista.push(item('Indemnización', u.indNota, u.indemnizacion));
+        if (u.conAportes) {
+          lista.push(`<div class="sub">Lo que se le descuenta</div>`);
+          lista.push(item('Salud', 'Lo paga el trabajador (4%)', u.ae.salud, true));
+          lista.push(item('Pensión', 'Lo paga el trabajador (4%)', u.ae.pension, true));
+          if (u.ae.solidaridad > 0) lista.push(item('Fondo de solidaridad', 'Según el salario', u.ae.solidaridad, true));
+        }
+      } else {
+        document.getElementById('etiquetaGrande').textContent = 'Total que cuesta a la empresa';
+        document.getElementById('kGrande').textContent = dinero(u.costoTotal);
+        document.getElementById('etiqueta2').textContent = 'Prestaciones y sueldo';
+        document.getElementById('k2').textContent = dinero(u.pagos);
+        document.getElementById('etiqueta3').textContent = 'Aportes de la empresa';
+        document.getElementById('k3').textContent = dinero(u.totalAR);
+
+        lista.push(`<div class="sub">Lo que la empresa le paga al trabajador</div>`);
+        lista.push(item('Sueldo, prestaciones y vacaciones', 'Igual que en la vista del trabajador', u.pagos));
+        lista.push(`<div class="sub">Aportes que paga la empresa</div>`);
+        if (u.conAportes) {
+          lista.push(item('Salud (8,5%)', 'Aporte de la empresa', u.ar.salud));
+          lista.push(item('Pensión (12%)', 'Aporte de la empresa', u.ar.pension));
+          lista.push(item('ARL', `Riesgo ${(u.arlTasa * 100).toFixed(3)}%`, u.ar.arl));
+          lista.push(item('Caja de compensación (4%)', 'Aporte de la empresa', u.ar.caja));
+          lista.push(item('SENA (2%)', 'Aporte de la empresa', u.ar.sena));
+          lista.push(item('ICBF (3%)', 'Aporte de la empresa', u.ar.icbf));
+        } else {
+          lista.push(`<div class="fila"><div><span class="det">No se incluyeron aportes (desmarcaste la casilla).</span></div><div></div><div></div></div>`);
+        }
+        lista.push(`<div class="sub">Aportes del trabajador que la empresa descuenta y paga</div>`);
+        if (u.conAportes) lista.push(item('Salud y pensión del trabajador', 'Se descuentan de su pago y la empresa los consigna', u.totalAE));
+      }
+      document.getElementById('lista').innerHTML = lista.join('');
+      document.getElementById('kGrande').setAttribute('data-vista', vista);
+    }
+
+    const fichas = (u) => ({
+      'Sueldo del último mes': { f: `Salario ÷ 30 × días del último mes\n${dinero(u.salario)} ÷ 30 × ${Math.round(u.diasUltimoMes)} = ${dinero(u.sueldoBase)}`, s: 'Salario del último mes trabajado. Los meses anteriores ya se pagaron en nómina.' },
+      'Auxilio de transporte': { f: `Auxilio ÷ 30 × días del último mes\n${dinero(u.aux)} ÷ 30 × ${Math.round(u.diasUltimoMes)} = ${dinero(u.auxPeriodo)}`, s: 'Ley 15 de 1959 y decreto anual. Aplica si el salario es de hasta 2 salarios mínimos.' },
+      'Prima de servicios': { f: `(Salario + auxilio) × días del semestre ÷ 360\n${dinero(u.base)} × ${Math.round(u.primaDias)} ÷ 360 = ${dinero(u.prima)}`, s: 'Código Sustantivo del Trabajo, arts. 306 y 307. Solo se liquida el semestre en curso (julio a diciembre o enero a junio), porque el anterior ya se pagó.' },
+      'Cesantías': { f: `(Salario + auxilio) × días del año ÷ 360\n${dinero(u.base)} × ${Math.round(u.cesDias)} ÷ 360 = ${dinero(u.cesantias)}`, s: 'Código Sustantivo del Trabajo, arts. 249 a 258. Solo se liquidan las del año en curso; las anteriores se consignaron en el fondo el 14 de febrero.' },
+      'Intereses de cesantías': { f: u.metodo === 'general'
+          ? `Cesantías × días × 12% ÷ 360\n${dinero(u.cesantias)} × ${Math.round(u.cesDias)} × 12% ÷ 360 = ${dinero(u.intereses)}`
+          : `Suma mes a mes del 1% de las cesantías acumuladas\nBase ${dinero(u.base)} · ${Math.round(u.diasTotales)} días = ${dinero(u.intereses)}`,
+        s: 'Ley 52 de 1975: 12% anual sobre las cesantías.' },
+      'Vacaciones': { f: `Salario × días ÷ 720 − días ya tomados × salario ÷ 30\n${dinero(u.salario)} × ${Math.round(u.diasTotales)} ÷ 720 − ${u.disfrutados} × ${dinero(u.salario / 30)} = ${dinero(u.vacaciones)}`, s: 'Código Sustantivo del Trabajo, arts. 186 a 192. Se calcula sobre el salario sin auxilio.' },
+      'Indemnización': { f: `30 días el primer año + 20 días por año adicional (proporcional)\n${u.indNota} × ${dinero(u.salario / 30)} = ${dinero(u.indemnizacion)}`, s: 'Código Sustantivo del Trabajo, art. 64. Se calcula sobre el salario sin auxilio.' },
+      'Salud': { f: `4% × ingreso base (salario × días del último mes ÷ 30)\n${dinero(u.ibc)} × 4% = ${dinero(u.ae.salud)}`, s: 'Ley 100 de 1993. El ingreso base tiene tope de 25 salarios mínimos.' },
+      'Pensión': { f: `4% × ingreso base\n${dinero(u.ibc)} × 4% = ${dinero(u.ae.pension)}`, s: 'Ley 100 de 1993.' },
+      'Fondo de solidaridad': { f: `Tasa según el salario × ingreso base\n${dinero(u.ibc)} × tasa = ${dinero(u.ae.solidaridad)}`, s: 'Ley 797 de 2003. Aplica desde 4 salarios mínimos.' },
+      'Salud (8,5%)': { f: `8,5% × ingreso base\n${dinero(u.ibc)} × 8,5% = ${dinero(u.ar.salud)}`, s: 'Ley 100 de 1993. Lo paga la empresa.' },
+      'Pensión (12%)': { f: `12% × ingreso base\n${dinero(u.ibc)} × 12% = ${dinero(u.ar.pension)}`, s: 'Ley 100 de 1993. Lo paga la empresa.' },
+      'ARL': { f: `Tasa de riesgo × ingreso base\n${dinero(u.ibc)} × ${(u.arlTasa * 100).toFixed(3)}% = ${dinero(u.ar.arl)}`, s: 'Decreto 1295 de 1994. Lo paga la empresa.' },
+      'Caja de compensación (4%)': { f: `4% × ingreso base\n${dinero(u.ibc)} × 4% = ${dinero(u.ar.caja)}`, s: 'Ley 21 de 1982. Lo paga la empresa.' },
+      'SENA (2%)': { f: `2% × ingreso base\n${dinero(u.ibc)} × 2% = ${dinero(u.ar.sena)}`, s: 'Ley 21 de 1982. Lo paga la empresa.' },
+      'ICBF (3%)': { f: `3% × ingreso base\n${dinero(u.ibc)} × 3% = ${dinero(u.ar.icbf)}`, s: 'Ley 21 de 1982. Lo paga la empresa.' },
+      'Salud y pensión del trabajador': { f: `Salud 4% + pensión 4% (+ fondo si aplica)\n${dinero(u.totalAE)}`, s: 'Se descuentan del pago del trabajador y la empresa los consigna en seguridad social.' },
+      'Sueldo, prestaciones y vacaciones': { f: `Suma de todo lo que se le paga al trabajador\n${dinero(u.pagos)}`, s: 'Es el mismo valor que ves en la vista del trabajador, antes de descuentos.' }
+    });
+
+    // Explica de dónde sale el número de días de cada valor (solo texto, no cambia cálculos).
+    function diasDe(u, nombre) {
+      const f = (d) => d.toLocaleDateString('es-CO');
+      const desdeMes = new Date(Math.max(u.inicio, new Date(u.fin.getFullYear(), u.fin.getMonth(), 1)));
+      const desdeSem = new Date(Math.max(u.inicio, new Date(u.fin.getFullYear(), u.fin.getMonth() < 6 ? 0 : 6, 1)));
+      const desdeAnio = new Date(Math.max(u.inicio, new Date(u.fin.getFullYear(), 0, 1)));
+      const rango = (desde, n) => `del ${f(desde)} al ${f(u.fin)}: ${Math.round(n)} días`;
+      switch (nombre) {
+        case 'Sueldo del último mes':
+        case 'Auxilio de transporte':
+          return `${rango(desdeMes, u.diasUltimoMes)}. Cada mes cuenta como 30 días.`;
+        case 'Prima de servicios':
+          return `${rango(desdeSem, u.primaDias)}. El semestre va de julio a diciembre o de enero a junio, y como máximo cuenta 180 días.`;
+        case 'Cesantías':
+        case 'Intereses de cesantías':
+          return `${rango(desdeAnio, u.cesDias)}. Solo se cuentan los días de este año; un año tiene 360 días.`;
+        case 'Vacaciones':
+          return `Todo el contrato, ${rango(u.inicio, u.diasTotales)}. Se descuentan los ${u.disfrutados} días que ya tomó.`;
+        case 'Indemnización':
+          return `Días del contrato: ${Math.round(u.diasTotales)}. ${u.diasTotales <= 360 ? 'Menos de un año: 30 días.' : 'Más de un año: 30 días + 20 por cada año adicional.'}`;
+        case 'Salud': case 'Pensión': case 'Fondo de solidaridad': case 'Salud (8,5%)': case 'Pensión (12%)':
+        case 'ARL': case 'Caja de compensación (4%)': case 'SENA (2%)': case 'ICBF (3%)': case 'Salud y pensión del trabajador':
+          return `Base de aportes: el salario del último mes, ${rango(desdeMes, u.diasUltimoMes)}.`;
+        default:
+          return '';
+      }
+    }
+
+    // Ficha completa de cada valor: fórmula, valores que se usan, cuenta paso a paso y de dónde sale cada número.
+    function fichaDetallada(u, n) {
+      const money = (x) => dinero(x);
+      const num = (x) => pesos(x);
+      const f = (d) => d.toLocaleDateString('es-CO');
+      const pct = (x) => (x * 100).toLocaleString('es-CO', { maximumFractionDigits: 3 }) + '%';
+      const mesDesde = new Date(Math.max(u.inicio, new Date(u.fin.getFullYear(), u.fin.getMonth(), 1)));
+      const semDesde = new Date(Math.max(u.inicio, new Date(u.fin.getFullYear(), u.fin.getMonth() < 6 ? 0 : 6, 1)));
+      const anioDesde = new Date(Math.max(u.inicio, new Date(u.fin.getFullYear(), 0, 1)));
+      const dm = Math.round(u.diasUltimoMes), dt = Math.round(u.diasTotales);
+      const dp = Math.round(u.primaDias), dc = Math.round(u.cesDias);
+      const topado = Math.min(u.salario, 25 * u.smmlv);
+      const baseVars = ['Base de aportes', money(u.ibc), `Salario del último mes: ${num(topado)} × ${dm} ÷ 30${topado < u.salario ? ' (con tope de 25 salarios mínimos)' : ''}`];
+      const aporte = (titulo, tasa, valor, quien, nota) => ({
+        formula: `${titulo} = Base de aportes × ${pct(tasa)}`,
+        vars: [baseVars, ['Tasa', pct(tasa), quien]],
+        cuenta: `${num(u.ibc)} × ${pct(tasa)} = ${money(valor)}`,
+        resultado: valor, nota
+      });
+      let c = null;
+      switch (n) {
+        case 'Sueldo del último mes':
+          c = { formula: 'Sueldo del último mes = Salario × días del último mes ÷ 30',
+            vars: [['Salario mensual', money(u.salario), 'El que escribiste en el formulario'],
+                   ['Días del último mes', `${dm} días`, `Del ${f(mesDesde)} al ${f(u.fin)}. Cada mes cuenta 30 días`]],
+            cuenta: `${num(u.salario)} × ${dm} ÷ 30 = ${money(u.sueldoBase)}`, resultado: u.sueldoBase,
+            nota: 'Solo se liquida el último mes trabajado, porque los meses anteriores ya se pagaron en la nómina.' };
+          break;
+        case 'Auxilio de transporte':
+          if (!u.aplicaAux) return '';
+          c = { formula: 'Auxilio de transporte = Auxilio mensual × días del último mes ÷ 30',
+            vars: [['Auxilio mensual', money(u.aux), 'Valor del auxilio de 2026'],
+                   ['Días del último mes', `${dm} días`, `Del ${f(mesDesde)} al ${f(u.fin)}`]],
+            cuenta: `${num(u.aux)} × ${dm} ÷ 30 = ${money(u.auxPeriodo)}`, resultado: u.auxPeriodo,
+            nota: 'Solo aplica si el salario es de hasta 2 salarios mínimos. Para la prima y las cesantías se suma al salario; para los aportes no se usa.' };
+          break;
+        case 'Prima de servicios':
+          c = { formula: 'Prima = (Salario + auxilio) × días del semestre ÷ 360',
+            vars: [['Salario + auxilio', money(u.base), 'Salario mensual más auxilio (si aplica)'],
+                   ['Días del semestre', `${dp} días`, `Del ${f(semDesde)} al ${f(u.fin)}. El semestre es de julio a diciembre o de enero a junio, con máximo 180 días`]],
+            cuenta: `${num(u.base)} × ${dp} ÷ 360 = ${money(u.prima)}`, resultado: u.prima,
+            nota: 'Equivale a 15 días de salario por semestre (30 días al año). Se paga en junio y diciembre. Código Sustantivo del Trabajo, arts. 306 y 307.' };
+          break;
+        case 'Cesantías':
+          c = { formula: 'Cesantías = (Salario + auxilio) × días del año ÷ 360',
+            vars: [['Salario + auxilio', money(u.base), 'Salario mensual más auxilio (si aplica)'],
+                   ['Días del año', `${dc} días`, `Del ${f(anioDesde)} al ${f(u.fin)}. Un año tiene 360 días`]],
+            cuenta: `${num(u.base)} × ${dc} ÷ 360 = ${money(u.cesantias)}`, resultado: u.cesantias,
+            nota: 'Equivale a un mes de salario por cada año. Las de años anteriores ya se consignaron en el fondo el 14 de febrero. Código Sustantivo del Trabajo, arts. 249 a 258.' };
+          break;
+        case 'Intereses de cesantías':
+          if (u.metodo === 'general') {
+            c = { formula: 'Intereses = Cesantías × días × 12% ÷ 360',
+              vars: [['Cesantías', money(u.cesantias), 'Valor de cesantías calculado arriba'],
+                     ['Días', `${dc} días`, 'Los mismos días de cesantías'],
+                     ['Tasa anual', '12%', 'Ley 52 de 1975']],
+              cuenta: `${num(u.cesantias)} × ${dc} × 12% ÷ 360 = ${money(u.intereses)}`, resultado: u.intereses,
+              nota: 'Son el 12% anual sobre las cesantías, proporcional a los días trabajados.' };
+          } else {
+            const K = u.cesDias / 30;
+            c = { formula: 'Intereses = Base × 1% × 30 ÷ 360 × K × (K + 1) ÷ 2, con K = días ÷ 30',
+              vars: [['Base', money(u.base), 'Salario + auxilio'],
+                     ['Días del año', `${dc} días`, 'Los mismos días de cesantías'],
+                     ['K', K.toLocaleString('es-CO', { maximumFractionDigits: 2 }), 'Días ÷ 30']],
+              cuenta: `${num(u.base)} × 1% × 30 ÷ 360 × ${K.toFixed(2)} × ${(K + 1).toFixed(2)} ÷ 2 = ${money(u.intereses)}`, resultado: u.intereses,
+              nota: 'Ahorro mes a mes: cada mes la empresa aparta el 1% sobre lo acumulado de cesantías. Da un valor casi igual al de la forma por fórmula.' };
+          }
+          break;
+        case 'Vacaciones':
+          c = { formula: 'Vacaciones = Salario × días trabajados ÷ 720 − días ya tomados × Salario ÷ 30',
+            vars: [['Salario', money(u.salario), 'Sin auxilio de transporte'],
+                   ['Días trabajados', `${dt} días`, `Todo el contrato: del ${f(u.inicio)} al ${f(u.fin)}`],
+                   ['Días ya tomados', `${u.disfrutados} días`, 'Lo que escribiste en Opciones']],
+            cuenta: `${num(u.salario)} × ${dt} ÷ 720 − ${u.disfrutados} × ${num(u.salario / 30)} = ${money(u.vacaciones)}`, resultado: u.vacaciones,
+            nota: 'Son 15 días de salario por cada año trabajado, sin auxilio. Si los días ya tomados superan lo que le corresponde, el resultado queda en cero.' };
+          break;
+        case 'Indemnización':
+          if (!(u.contrato === 'indefinido' && u.terminacion === 'sin_justa_causa')) return '';
+          c = { formula: 'Indemnización = Salario ÷ 30 × días de indemnización',
+            vars: [['Salario', money(u.salario), 'Sin auxilio de transporte'],
+                   ['Días de indemnización', `${Number(u.indDias.toFixed(2)).toLocaleString('es-CO')} días`, dt <= 360 ? 'El contrato dura menos de un año: 30 días' : '30 días + 20 por cada año adicional, proporcional'],
+                   ['Días del contrato', `${dt} días`, 'Del inicio al fin, en años de 360 días']],
+            cuenta: `${num(u.salario)} ÷ 30 × ${Number(u.indDias.toFixed(2))} = ${money(u.indemnizacion)}`, resultado: u.indemnizacion,
+            nota: 'Código Sustantivo del Trabajo, art. 64 (Ley 50 de 1990). Solo aplica con contrato a término indefinido y despido sin justa causa.' };
+          break;
+        case 'Salud':
+          c = aporte('Salud', 0.04, u.ae.salud, 'Lo paga el trabajador', 'Ley 100 de 1993. Lo descuenta la empresa de su pago y lo consigna en salud.');
+          break;
+        case 'Pensión':
+          c = aporte('Pensión', 0.04, u.ae.pension, 'Lo paga el trabajador', 'Ley 100 de 1993. Lo descuenta la empresa de su pago y lo consigna en pensión.');
+          break;
+        case 'Fondo de solidaridad': {
+          if (!(u.ae.solidaridad > 0)) return '';
+          const tasa = tasaSolidaridad(u.salario, u.smmlv);
+          c = { formula: 'Fondo de solidaridad = Base de aportes × tasa según el salario',
+            vars: [baseVars,
+                   ['Salario ÷ salario mínimo', `${(u.salario / u.smmlv).toLocaleString('es-CO', { maximumFractionDigits: 2 })} veces`, 'Desde 4 veces se paga; la tasa sube por tramos'],
+                   ['Tasa', pct(tasa), 'Según la tabla de la Ley 797 de 2003']],
+            cuenta: `${num(u.ibc)} × ${pct(tasa)} = ${money(u.ae.solidaridad)}`, resultado: u.ae.solidaridad,
+            nota: 'Solo aplica desde 4 salarios mínimos. Lo paga el trabajador.' };
+          break;
+        }
+        case 'Salud (8,5%)':
+          c = aporte('Salud (empresa)', 0.085, u.ar.salud, 'Lo paga la empresa', 'Ley 100 de 1993. No se descuenta al trabajador.');
+          break;
+        case 'Pensión (12%)':
+          c = aporte('Pensión (empresa)', 0.12, u.ar.pension, 'Lo paga la empresa', 'Ley 100 de 1993. No se descuenta al trabajador.');
+          break;
+        case 'ARL':
+          c = aporte('ARL', u.arlTasa, u.ar.arl, 'Tasa de riesgo elegida', 'Decreto 1295 de 1994. Lo paga la empresa.');
+          break;
+        case 'Caja de compensación (4%)':
+          c = aporte('Caja de compensación', 0.04, u.ar.caja, 'Lo paga la empresa', 'Ley 21 de 1982. Lo paga la empresa.');
+          break;
+        case 'SENA (2%)':
+          c = aporte('SENA', 0.02, u.ar.sena, 'Lo paga la empresa', 'Ley 21 de 1982. Lo paga la empresa.');
+          break;
+        case 'ICBF (3%)':
+          c = aporte('ICBF', 0.03, u.ar.icbf, 'Lo paga la empresa', 'Ley 21 de 1982. Lo paga la empresa.');
+          break;
+        case 'Salud y pensión del trabajador':
+          c = { formula: 'Total descontado = Salud + Pensión + Fondo de solidaridad (si aplica)',
+            vars: [['Salud', money(u.ae.salud), 'Calculada arriba'], ['Pensión', money(u.ae.pension), 'Calculada arriba'], ['Fondo de solidaridad', money(u.ae.solidaridad), 'Calculado arriba, si aplica']],
+            cuenta: `${num(u.ae.salud)} + ${num(u.ae.pension)} + ${num(u.ae.solidaridad)} = ${money(u.totalAE)}`, resultado: u.totalAE,
+            nota: 'Se descuentan del pago del trabajador y la empresa los consigna en seguridad social.' };
+          break;
+        case 'Horas extras y recargos': {
+          if (!(u.horasExtras > 0)) return '';
+          const hb = u.salario / (u.jornada210 ? 210 : 220);
+          c = { formula: 'Horas extras = Σ (horas × valor hora ordinaria × (1 + recargo))',
+            vars: [['Valor hora ordinaria', money(hb), `Salario ÷ ${u.jornada210 ? 210 : 220} horas al mes (${u.jornada210 ? '42' : '44'} h/sem)`],
+                   ['Total de horas y recargos', money(u.horasExtras), 'Suma de cada tipo de hora de la tabla, con su recargo']],
+            cuenta: `Suma de la tabla de horas = ${money(u.horasExtras)}`, resultado: u.horasExtras,
+            nota: 'Las horas extras son salario y se suman al pago de la liquidación. Por ahora no entran en la base de prima, cesantías ni aportes.' };
+          break;
+        }
+        case 'Sueldo, prestaciones y vacaciones':
+          c = { formula: 'Total que se paga = sueldo + auxilio + prima + cesantías + intereses + vacaciones + indemnización + horas extras',
+            vars: [['Sueldo del último mes', money(u.sueldoBase), ''], ['Auxilio de transporte', money(u.auxPeriodo), 'Si aplica'], ['Prima', money(u.prima), ''], ['Cesantías', money(u.cesantias), ''], ['Intereses', money(u.intereses), ''], ['Vacaciones', money(u.vacaciones), ''], ['Indemnización', money(u.indemnizacion), 'Si aplica'], ['Horas extras y recargos', money(u.horasExtras), 'Si ingresaste horas']],
+            cuenta: `${num(u.sueldoBase)} + ${num(u.auxPeriodo)} + ${num(u.prima)} + ${num(u.cesantias)} + ${num(u.intereses)} + ${num(u.vacaciones)} + ${num(u.indemnizacion)} + ${num(u.horasExtras)} = ${money(u.pagos)}`, resultado: u.pagos,
+            nota: 'Es el mismo valor de la vista del trabajador, antes de descuentos.' };
+          break;
+        default:
+          return '';
+      }
+      const filas = c.vars.map(v => `<tr><th>${v[0]}</th><td class="n">${v[1]}</td><td>${v[2]}</td></tr>`).join('');
+      return `<div class="ficha"><h4>${n}</h4>
+        <p class="lbl">Fórmula</p><pre>${c.formula}</pre>
+        <p class="lbl">Valores que se usan</p>
+        <table class="vars"><tbody>${filas}</tbody></table>
+        <p class="lbl">Cuenta</p><pre>${c.cuenta}</pre>
+        <p>${c.nota}</p></div>`;
+    }
+
+    function verConcepto(nombre) {
+      const e = fichas(ultimo)[nombre];
+      if (!e) return;
+      document.getElementById('mTitulo').textContent = nombre;
+      document.getElementById('mCuerpo').innerHTML = fichaDetallada(ultimo, nombre);
+      document.getElementById('modal').showModal();
+    }
+    window.verConcepto = verConcepto;
+
+    function abrirFichas() {
+      if (!ultimo) return;
+      const u = ultimo;
+      const fx = fichas(u);
+      const orden = ['Sueldo del último mes', 'Auxilio de transporte', 'Prima de servicios', 'Cesantías', 'Intereses de cesantías', 'Vacaciones', 'Indemnización', 'Horas extras y recargos'];
+      if (u.conAportes) orden.push('Salud', 'Pensión', 'Fondo de solidaridad', 'Salud (8,5%)', 'Pensión (12%)', 'ARL', 'Caja de compensación (4%)', 'SENA (2%)', 'ICBF (3%)');
+      const datos = `<div class="ficha"><h4>Datos que usó</h4><div class="datos">
+        <span>Desde</span><strong>${u.inicio.toLocaleDateString('es-CO')}</strong>
+        <span>Hasta</span><strong>${u.fin.toLocaleDateString('es-CO')}</strong>
+        <span>Días trabajados (en años de 360 días)</span><strong>${dias(u.diasTotales)}</strong>
+        <span>Salario</span><strong>${dinero(u.salario)}</strong>
+        <span>Auxilio de transporte</span><strong>${u.aplicaAux ? dinero(u.aux) : 'no aplica'}</strong>
+        <span>Salario mínimo</span><strong>${dinero(u.smmlv)}</strong>
+        <span>Forma de calcular</span><strong>${u.metodo === 'general' ? 'Por fórmula' : 'Ahorro mes a mes'}</strong>
+      </div></div>`;
+      const metodo = `<div class="ficha"><h4>Forma de calcular</h4><p>${TEXTO_METODO[u.metodo].replace(/<\/?strong>/g, '')}</p></div>`;
+      document.getElementById('mTitulo').textContent = 'Cómo se calculó';
+      document.getElementById('mCuerpo').innerHTML = datos + metodo + orden.map(n => fichaDetallada(u, n)).join('');
+      document.getElementById('modal').showModal();
+    }
+
+    // Valores en pesos: se escriben con puntos de miles (4.000.000).
+    function pesosDeCampo(id) {
+      const limpio = String(document.getElementById(id).value).replace(/\D/g, '');
+      return Number(limpio) || 0;
+    }
+    function formatoMiles(el) {
+      const digitos = el.value.replace(/\D/g, '');
+      el.value = digitos ? Number(digitos).toLocaleString('es-CO') : '';
+    }
+    ['salario', 'smmlv', 'aux'].forEach(id => {
+      const campo = document.getElementById(id);
+      campo.addEventListener('input', () => formatoMiles(campo));
+    });
+
+    // Trabajo suplementario: valor hora según el período y total de horas.
+    const RECARGOS = [0, 0.25, 0.35, 0.75, 0.90, 1.15, 1.25, 1.65];
+    function horasExtrasTotal() {
+      const hb = pesosDeCampo('salario') / (document.getElementById('jor2').checked ? 210 : 220);
+      return RECARGOS.reduce((acc, r, i) => acc + (Number(document.getElementById('h' + i).value) || 0) * hb * (1 + r), 0);
+    }
+    function actualizarHoras() {
+      const salario = pesosDeCampo('salario');
+      const p2 = document.getElementById('jor2').checked;
+      const hb = salario / (p2 ? 210 : 220);
+      document.getElementById('jp1').textContent = `44 h/sem · ${dinero(salario / 220)} por hora`;
+      document.getElementById('jp2').textContent = `42 h/sem · ${dinero(salario / 210)} por hora`;
+      RECARGOS.forEach((r, i) => {
+        document.getElementById('hb' + i).textContent = dinero(hb);
+        document.getElementById('rc' + i).textContent = Math.round(r * 100) + ' %';
+        document.getElementById('vh' + i).textContent = dinero(hb * (1 + r));
+      });
+      document.getElementById('totalHE').textContent = dinero(horasExtrasTotal());
+      document.getElementById('resHE').textContent = dinero(horasExtrasTotal());
+    }
+    document.getElementById('salario').addEventListener('input', actualizarHoras);
+    document.querySelectorAll('input[name="jornada"]').forEach(r => r.addEventListener('change', actualizarHoras));
+    document.querySelectorAll('#tablaHoras input').forEach(i => i.addEventListener('input', actualizarHoras));
+    document.getElementById('mensual').addEventListener('change', (e) => {
+      const valor = e.target.checked ? 'aprovisionamiento' : 'general';
+      document.getElementById(e.target.checked ? 'm-aprov' : 'm-general').checked = true;
+      document.getElementById('ayudaMetodo').innerHTML = TEXTO_METODO[valor];
+    });
+    actualizarHoras();
+    document.getElementById('abrirHoras').addEventListener('click', () => document.getElementById('modalHoras').showModal());
+    document.getElementById('cerrarHoras').addEventListener('click', () => document.getElementById('modalHoras').close());
+
+    document.getElementById('calcular').addEventListener('click', calcular);
+    document.querySelectorAll('input[name="vista"]').forEach(r => r.addEventListener('change', (e) => { vista = e.target.value; if (ultimo) pintar(); }));
+    document.querySelectorAll('input[name="metodo"]').forEach(r => r.addEventListener('change', (e) => { document.getElementById('ayudaMetodo').innerHTML = TEXTO_METODO[e.target.value]; document.getElementById('mensual').checked = e.target.value === 'aprovisionamiento'; }));
+    document.getElementById('verFichas').addEventListener('click', abrirFichas);
+
+    // Botón "¿Cuál elijo?": compara las dos formas con un caso real.
+    const botonMetodos = document.createElement('button');
+    botonMetodos.type = 'button';
+    botonMetodos.className = 'btn-secundario';
+    botonMetodos.style.marginTop = '12px';
+    botonMetodos.textContent = 'Ver cómo se calcula (fórmula y provisión)';
+    document.getElementById('ayudaMetodo').insertAdjacentElement('afterend', botonMetodos);
+    botonMetodos.addEventListener('click', abrirMetodos);
+
+    function abrirMetodos() {
+      const usa = ultimo
+        ? { salario: ultimo.salario, base: ultimo.base, dias: ultimo.diasTotales, inicio: ultimo.inicio, fin: ultimo.fin, titulo: 'Con los datos que ingresaste' }
+        : { salario: 4000000, base: 4000000, dias: 350, inicio: new Date(2026, 0, 1), fin: new Date(2026, 11, 20), titulo: 'Ejemplo: salario de $4.000.000, del 1 de enero al 20 de diciembre de 2026' };
+
+      // Fórmula
+      const semIniTabla = new Date(usa.fin.getFullYear(), usa.fin.getMonth() < 6 ? 0 : 6, 1);
+      const primaDiasTabla = Math.min(dias360(new Date(Math.max(usa.inicio, semIniTabla)), usa.fin), 180);
+      const prima = usa.base * primaDiasTabla / 360;
+      const cesantias = usa.base * usa.dias / 360;
+      const intereses = cesantias * usa.dias * 0.12 / 360;
+      const vacaciones = usa.salario * usa.dias / 720;
+
+      // Provisión mes a mes (cada mes aparta 1/12 de prima, cesantías y vacaciones; intereses 1% mensual sobre lo acumulado).
+      const meses = [];
+      let cursor = new Date(usa.inicio.getFullYear(), usa.inicio.getMonth(), 1);
+      let acumCes = 0;
+      while (cursor <= usa.fin) {
+        const ini = new Date(Math.max(usa.inicio, cursor));
+        const finMes = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+        const hasta = new Date(Math.min(usa.fin, finMes));
+        const diasMes = Math.min(dias360(ini, hasta), 30);
+        const enSemestre = cursor >= semIniTabla;
+        const pr = enSemestre ? usa.base * diasMes / 360 : 0;
+        const ce = cursor.getFullYear() === usa.fin.getFullYear() ? usa.base * diasMes / 360 : 0;
+        acumCes += ce;
+        const inte = acumCes * 0.01;
+        const va = usa.salario * diasMes / 720;
+        meses.push({ nombre: cursor.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }), pr, ce, inte, va, total: pr + ce + inte + va });
+        cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+      }
+      const suma = (k) => meses.reduce((a, m) => a + m[k], 0);
+
+      const filas = meses.map(m => `<tr><td>${m.nombre}</td><td class="n">${dinero(m.pr)}</td><td class="n">${dinero(m.ce)}</td><td class="n">${dinero(m.inte)}</td><td class="n">${dinero(m.va)}</td><td class="n">${dinero(m.total)}</td></tr>`).join('');
+
+      document.getElementById('mTitulo').textContent = 'Cómo se calcula';
+      document.getElementById('mCuerpo').innerHTML = `
+        <p class="ficha" style="border:none;padding:0 0 12px"><strong>${usa.titulo}.</strong></p>
+
+        <div class="ficha">
+          <h4>1 · Por fórmula</h4>
+          <p>Se calcula todo de una vez con los días trabajados (años de 360 días):</p>
+          <pre>Prima        = (salario + auxilio) × días ÷ 360
+Cesantías    = (salario + auxilio) × días ÷ 360
+Intereses    = cesantías × días × 12% ÷ 360
+Vacaciones   = salario × días ÷ 720</pre>
+          <p>Con tus datos: prima ${dinero(prima)} · cesantías ${dinero(cesantias)} · intereses ${dinero(intereses)} · vacaciones ${dinero(vacaciones)}.</p>
+        </div>
+
+        <div class="ficha">
+          <h4>2 · Por provisión</h4>
+          <p>La empresa aparta cada mes una parte. Prima, cesantías y vacaciones se aparta 1/12 del valor cada mes. Los intereses son el 1% mensual sobre lo que ya se ha apartado de cesantías.</p>
+          <pre>Prima / Cesantías del mes = (salario + auxilio) × días del mes ÷ 360
+Intereses del mes         = 1% × cesantías acumuladas hasta ese mes
+Vacaciones del mes        = salario × días del mes ÷ 720</pre>
+          <div class="tabla-wrap">
+            <table class="tabla-prov">
+              <thead><tr><th>Mes</th><th class="n">Prima</th><th class="n">Cesantías</th><th class="n">Intereses</th><th class="n">Vacaciones</th><th class="n">Total mes</th></tr></thead>
+              <tbody>${filas}</tbody>
+              <tfoot><tr><th>Total</th><th class="n">${dinero(suma('pr'))}</th><th class="n">${dinero(suma('ce'))}</th><th class="n">${dinero(suma('inte'))}</th><th class="n">${dinero(suma('va'))}</th><th class="n">${dinero(suma('total'))}</th></tr></tfoot>
+            </table>
+          </div>
+          <p>Por provisión, la prima, las cesantías y las vacaciones dan igual que por fórmula. Solo cambian los intereses: en la fórmula se calculan una vez; en la provisión se van sumando mes a mes.</p>
+        </div>`;
+      document.getElementById('modal').showModal();
+    }
+    document.getElementById('cerrar1').addEventListener('click', () => document.getElementById('modal').close());
+    document.getElementById('cerrar2').addEventListener('click', () => document.getElementById('modal').close());
+    document.getElementById('contrato').addEventListener('change', (e) => {
+      document.getElementById('ayudaContrato').textContent = e.target.value === 'fijo' ? 'No calcula indemnización' : 'Calcula indemnización';
+      document.getElementById('infoIndemnizacion').hidden = e.target.value === 'fijo';
+    });
+  </script>
+</body>
+</html>
